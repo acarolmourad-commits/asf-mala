@@ -13,7 +13,8 @@ function fixture() {
   const boxes = Array.from({ length: 10 }, () => ({ checked: false }));
   const nodes = {
     t: { value: 'treino' }, d: { value: '2h' }, out: { style: {} },
-    'treino-diario': { hidden: true }, lista: { innerHTML: '' }, pct: { textContent: '' }, xp: {},
+    'treino-diario': { hidden: true }, 'campeonato-carteirinha': { hidden: true },
+    'trip-checklist': { hidden: true }, lista: { innerHTML: '' }, pct: { textContent: '' }, xp: {},
   };
   const storage = new Map();
   const window = {};
@@ -57,4 +58,28 @@ test('switching packing lists hides the diary link without changing XP or progre
   nodes.t.value = 'treino';
   window.gerar();
   assert.equal(nodes['treino-diario'].hidden, false);
+});
+
+test('championship and surf trip offer distinct official next steps outside the checkboxes', () => {
+  assert.match(html, /<p id="campeonato-carteirinha" hidden>Se precisar emitir a carteirinha ASF, <a href="https:\/\/asf\.surf\/emitir\.html" target="_blank" rel="noopener">[^<]*abre em nova aba\)<\/a>\. A carteirinha não substitui os documentos nem a inscrição da prova/);
+  assert.match(html, /<p id="trip-checklist" hidden><a href="https:\/\/asf\.surf\/surf-trip\/#checklist" target="_blank" rel="noopener">[^<]*abre em nova aba\)<\/a>/);
+  const { nodes, window, storage } = fixture();
+  const ids = ['treino-diario', 'campeonato-carteirinha', 'trip-checklist'];
+  const visible = () => ids.filter(id => !nodes[id].hidden);
+  assert.deepEqual(visible(), []);
+  for (const [mode, id, total, last] of [
+    ['campeonato', 'campeonato-carteirinha', 12, 'Carteirinha ASF, se for levar'],
+    ['trip', 'trip-checklist', 12, 'Lista de viagem conferida'],
+    ['free', null, 10, 'Dinheiro pro acarajé 😋'],
+    ['treino', 'treino-diario', 10, 'Caderno de treino'],
+    ['trip', 'trip-checklist', 12, 'Lista de viagem conferida'],
+  ]) {
+    nodes.t.value = mode;
+    window.gerar();
+    assert.deepEqual(visible(), id ? [id] : []);
+    assert.equal((nodes.lista.innerHTML.match(/type="checkbox"/g) || []).length, total);
+    assert.ok(nodes.lista.innerHTML.endsWith(last + '</label>'));
+    assert.doesNotMatch(nodes.lista.innerHTML, /<a\b/);
+  }
+  assert.equal(storage.get('asf_xp'), 50);
 });
